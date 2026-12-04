@@ -1,90 +1,94 @@
-# WinSync – Windows Backup, Migration & Sync (Rust + GUI)
+# WinSync – Windows Backup, Migration & Two-Way Sync (Rust + GUI)
 
-**WinSync** ist ein natives Windows-Desktop-Programm in **Rust** (mit `eframe` / `egui`-Oberfläche), das Programme, Windows-Einstellungen, Taskleiste, Standardprogramme, Microsoft Edge-Profile, Schriftarten und lokale Windows-Benutzerkonten sichert, auf einem anderen Computer automatisch wieder einrichtet und unterschiedliche Stände zwischen mehreren PCs synchronisiert.
+*Read this in other languages: [Deutsch](README.de.md)*
 
----
+**WinSync** is a native Windows desktop application written in **Rust** (using `eframe` / `egui`) that backs up your installed apps, taskbar & Explorer settings, default app associations, Microsoft Edge profiles, custom fonts, and local Windows user accounts — and restores or two-way syncs them across multiple Windows PCs.
 
-## Funktionsumfang
-
-### 1. Programme (`winget`, `Chocolatey` & Manuelle Liste)
-- Erkennt installierte Pakete über **`winget export`** und **`choco list`**.
-- Liest zusätzlich alle installierten Programme aus der Windows-Registry (`Uninstall`-Schlüssel) aus und filtert alles heraus, was bereits über `winget` oder `Chocolatey` abgedeckt ist.
-- Übrige / proprietäre Programme landen in einer **Manuellen Liste** und werden automatisch als lesbare Markdown-Tabelle (`manuelle_programme.md`) mitgespeichert.
-- Beim Einrichten oder Synchronisieren werden fehlende Pakete automatisch per `winget install` bzw. `choco install` installiert.
-
-### 2. Taskleiste & Windows-Explorer
-- Sichert und überträgt Registry-Einstellungen aus `Explorer\Advanced` und `Search` (z. B. Taskleisten-Ausrichtung, Widgets, Chat, Taskansicht, Dateierweiterungen, versteckte Dateien).
-- Sichert angepinnte Verknüpfungen (`.lnk`) aus `User Pinned\TaskBar` sowie das `Taskband`-Layout und kann den Windows-Explorer nach der Wiederherstellung direkt neu starten.
-
-### 3. Standardprogramme (Dateizuordnungen & Protokolle)
-- Erfasst Dateiendungen (`.pdf`, `.txt`, `.jpg`, `.mp4`, `.zip`, Office, Code-Dateien usw.) und URL-Protokolle (`http`, `https`, `mailto`, …) aus `HKCU`.
-- Exportiert und importiert zusätzlich `default_apps.xml` über **DISM** (im Administrator-Modus).
-
-### 4. Microsoft Edge-Profile
-- Erkennt alle Profile aus `Local State` (`Default`, `Profile 1`, …), zählt Lesezeichen, listet installierte Erweiterungen und sichert/restauriert `Bookmarks` und `Preferences`.
-- *Hinweis:* Verschlüsselte Passwörter und Cookies sind unter Windows per DPAPI geräte-/benutzergebunden – dafür sollte weiterhin Edge Sync oder ein Passwortmanager verwendet werden.
-
-### 5. Schriftarten (Fonts)
-- Sichert Benutzer-Schriftarten (`HKCU`) sowie benutzerdefinierte System-Schriftarten (`HKLM`, Standard-Windows-Fonts werden herausgefiltert) und installiert fehlende `.ttf`/`.otf`/`.ttc`-Dateien auf dem Ziel-PC.
-
-### 6. Lokale Windows-Benutzerkonten
-- Erfasst lokale Windows-Konten inklusive Gruppenzugehörigkeiten (`Administrators`, `Users`, …) über PowerShell (`Get-LocalUser` / `Get-LocalGroupMember`).
-- Legt fehlende Benutzerkonten auf dem Ziel-PC im Administrator-Modus mit einem frei wählbaren Start-Passwort und den passenden Gruppen wieder an.
+Instead of manually reinstalling dozens of apps and re-configuring Windows every time you switch machines or keep a desktop and laptop in sync, WinSync captures your machine state, installs open-source/available software automatically via **winget** and **Chocolatey**, exports a clean checklist for everything else, and lets you resolve differences between computers with a visual diff UI.
 
 ---
 
-## Drei Wege zum Sichern & Synchronisieren
+## Key Features
 
-1. **Zwei-Wege-Sync über einen Sync-Ordner** *(z. B. OneDrive, Nextcloud, NAS, USB-Stick)*
-   - Vergleicht den lokalen PC gegen den gespeicherten Sync-Stand.
-   - Zeigt pro Eintrag den Status (**Nur Lokal**, **Nur im Sync-Ordner**, **Unterschiedlich**, **Synchron**) und erlaubt Vorlagen (*Beidseitig zusammenführen*, *Pull*, *Push*) oder Einzelauswahl pro Eintrag.
-2. **WLAN / LAN Direkt-Sync (PC zu PC im selben Netzwerk)**
-   - Automatische PC-Erkennung im selben WLAN per UDP-Broadcast (Port `47890`) oder manuelle IP-Eingabe.
-   - PIN-gesicherte Direktübertragung per TCP (Port `47891`) – einfach auf PC A **„WLAN-Freigabe starten“** klicken, 6-stellige PIN auf PC B eingeben und direkt vergleichen & synchronisieren.
-3. **Tragbare Profil-Archive (`.winsync.zip`)**
-   - **„Profil speichern (.zip)“** packt Snapshot, `manuelle_programme.md` und alle Assets in eine einzelne `.winsync.zip`-Datei.
-   - **„Profil importieren (.zip)“** lädt das Archiv auf einem anderen PC und öffnet direkt den Sync-Vergleich.
+### 1. Installed Programs (`winget`, `Chocolatey` & Manual Checklist)
+- Exports installed packages via **`winget export`** and **`choco list`**.
+- Scans the Windows Registry (`HKLM`/`HKCU` Uninstall keys) and automatically filters out programs already managed by `winget` or `Chocolatey`.
+- Remaining/proprietary apps are collected into a **Manual List** and exported as a readable Markdown table (`manuelle_programme.md`).
+- Automatically installs missing packages via `winget install` and `choco install` during restore or sync.
+
+### 2. Taskbar & Windows Explorer
+- Backs up and restores registry preferences under `Explorer\Advanced` and `Search` (taskbar alignment, widgets, chat, task view button, file extensions, hidden files, etc.).
+- Copies pinned taskbar shortcuts (`.lnk` from `User Pinned\TaskBar`) and the `Taskband` layout binary, with an option to restart `explorer.exe` after restoring.
+
+### 3. Default Apps (File & URL Associations)
+- Captures file extension associations (`.pdf`, `.txt`, `.jpg`, `.mp4`, `.zip`, Office, code files, etc.) and URL protocols (`http`, `https`, `mailto`, …) from `HKCU`.
+- Exports and imports `default_apps.xml` via **DISM** when running with Administrator privileges.
+
+### 4. Microsoft Edge Profiles
+- Detects all profiles from `Local State` (`Default`, `Profile 1`, …), counts bookmarks, lists installed extensions, and backs up/restores `Bookmarks` and `Preferences`.
+- *Note:* Encrypted passwords and cookies are bound to Windows DPAPI keys per machine/user; continue using Edge Sync or a password manager for credentials.
+
+### 5. Fonts
+- Backs up user-installed fonts (`HKCU`) and custom system fonts (`HKLM`, filtering out built-in Windows fonts) and installs missing `.ttf`/`.otf`/`.ttc` files on the target PC.
+
+### 6. Local Windows User Accounts
+- Reads local user accounts and their group memberships (`Administrators`, `Users`, etc.) via PowerShell (`Get-LocalUser` / `Get-LocalGroupMember`).
+- Recreates missing accounts on the target machine with a configurable initial password and matching group memberships (requires Administrator mode).
 
 ---
 
-## Projektstruktur
+## Three Ways to Back Up & Sync
+
+1. **Two-Way Sync Folder** *(OneDrive, Nextcloud, NAS, or USB drive)*
+   - Compares **This PC (Local)** against the shared sync folder.
+   - Displays every item's status (**Only Local**, **Only in Sync Folder**, **Different**, **In Sync**) with one-click presets (*Two-Way Merge*, *Pull All*, *Push All*) or per-item selection.
+2. **Direct Wi-Fi / LAN Sync (PC-to-PC on the same network)**
+   - Automatic peer discovery on the local network via UDP broadcast (port `47890`) or manual IP entry.
+   - 6-digit PIN-authenticated direct TCP transfer (port `47891`): start sharing on PC A, enter the PIN on PC B, and pull/compare directly without cloud storage or a USB stick.
+3. **Portable Profile Archives (`.winsync.zip`)**
+   - **Save Profile (`.zip`)** bundles `snapshot.json`, `manuelle_programme.md`, and all assets into a single portable archive.
+   - **Import Profile (`.zip`)** extracts any saved profile on another PC and jumps straight to the Sync & Diff view.
+
+---
+
+## Project Structure
 
 ```text
 src/
-├── main.rs            # Einstiegspunkt, GUI-Start & CLI `--scan-test`
-├── app.rs             # Native egui/eframe Desktop-Oberfläche & Hintergrund-Worker
-├── model.rs           # Serde-Datenmodell für MachineSnapshot
-├── sync.rs            # Zwei-Wege-Diff, Konflikt-Auswahl & Merge/Ausführung
-├── lan.rs             # WLAN/LAN UDP-Discovery & PIN-gesicherter TCP-Transfer
-├── profile.rs         # Portabler .winsync.zip Export & Import
-├── util.rs            # Windows-Hilfsfunktionen (Admin-Check, Hidden-CLI, PowerShell)
+├── main.rs            # Entry point, GUI bootstrap & CLI `--scan-test`
+├── app.rs             # Native egui/eframe desktop UI & background workers
+├── model.rs           # Serde data model for MachineSnapshot
+├── sync.rs            # Two-way diff, conflict resolution & sync execution
+├── lan.rs             # Wi-Fi/LAN UDP discovery & PIN-secured TCP transfer
+├── profile.rs         # Portable .winsync.zip export & import
+├── util.rs            # Windows helpers (admin check, hidden CLI, PowerShell)
 └── modules/
-    ├── programs.rs    # winget, Chocolatey & Registry-Programme
-    ├── taskbar.rs     # Taskleiste, Explorer-Einstellungen & angepinnte Shortcuts
-    ├── default_apps.rs# Dateizuordnungen, Protokolle & DISM XML
-    ├── edge.rs        # Microsoft Edge-Profile, Lesezeichen & Erweiterungen
-    ├── fonts.rs       # Benutzer- & benutzerdefinierte System-Schriftarten
-    └── users.rs       # Lokale Windows-Benutzerkonten & Gruppen
+    ├── programs.rs    # winget, Chocolatey & Registry program scanner/installer
+    ├── taskbar.rs     # Taskbar, Explorer settings & pinned shortcuts
+    ├── default_apps.rs# File/URL associations & DISM XML export/import
+    ├── edge.rs        # Microsoft Edge profiles, bookmarks & extensions
+    ├── fonts.rs       # User & custom system fonts
+    └── users.rs       # Local Windows user accounts & groups
 ```
 
 ---
 
-## Build & Start
+## Build & Run
 
-Voraussetzungen: Windows 10/11, Rust-Toolchain (inkl. `winget` / optional `choco`).
+Requirements: Windows 10/11, Rust toolchain (`winget` / optional `choco`).
 
 ```powershell
-# Tests ausführen
+# Run unit tests
 cargo test
 
-# GUI starten
+# Launch the desktop GUI
 cargo run
 
-# Optimierte Einzel-EXE bauen (target\release\winsync.exe)
+# Build an optimized standalone executable (target\release\winsync.exe)
 cargo build --release
 
-# Schneller Konsolen-Scan-Test ohne GUI
+# Quick headless system scan check
 cargo run -- --scan-test
 ```
 
-Für volle Funktionalität (Chocolatey-Installationen, DISM-Standardprogramme, Anlegen neuer Windows-Benutzer) kann das Programm direkt über den Button **„Als Admin neu starten“** in der Kopfzeile mit Administratorrechten gestartet werden.
+For full functionality (Chocolatey installs, DISM default apps, creating local Windows users), use the built-in **"Als Admin neu starten"** button in the top bar to relaunch with Administrator privileges.
