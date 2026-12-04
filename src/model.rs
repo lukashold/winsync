@@ -17,6 +17,8 @@ pub struct MachineSnapshot {
     pub edge_profiles: EdgeProfilesSnapshot,
     pub fonts: FontsSnapshot,
     pub users: UsersSnapshot,
+    #[serde(default)]
+    pub sharepoint: SharePointSnapshot,
 }
 
 impl Default for MachineSnapshot {
@@ -33,6 +35,7 @@ impl Default for MachineSnapshot {
             edge_profiles: EdgeProfilesSnapshot::default(),
             fonts: FontsSnapshot::default(),
             users: UsersSnapshot::default(),
+            sharepoint: SharePointSnapshot::default(),
         }
     }
 }
@@ -140,4 +143,25 @@ pub struct WindowsUserAccount {
     pub enabled: bool,
     pub is_builtin: bool,
     pub groups: Vec<String>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct SharePointSnapshot {
+    pub libraries: Vec<SharePointLibrary>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SharePointLibrary {
+    pub site_title: String,
+    pub library_title: String,
+    pub library_type: String, // "teamsite", "personal", "onedrive"
+    pub url_namespace: String,
+    pub web_url: String,
+    pub mount_point: String,
+    pub user_email: String,
+    pub site_id: String,
+    pub web_id: String,
+    pub list_id: String,
+    /// Ready-to-use `odopen://sync/?...` URI if IDs were found
+    pub odopen_uri: Option<String>,
 }

@@ -33,6 +33,10 @@
 - Erfasst lokale Windows-Konten inklusive Gruppenzugehörigkeiten (`Administrators`, `Users`, …) über PowerShell (`Get-LocalUser` / `Get-LocalGroupMember`).
 - Legt fehlende Benutzerkonten auf dem Ziel-PC im Administrator-Modus mit einem frei wählbaren Start-Passwort und den passenden Gruppen wieder an.
 
+### 7. Synchronisierte SharePoint- & OneDrive-Bibliotheken
+- Erkennt alle synchronisierten SharePoint-Teamsites und OneDrive-Bibliotheken aus der Windows-Registry (`HKCU\Software\SyncEngines\Providers\OneDrive`) inklusive `siteId`, `webId` und `listId` aus den OneDrive-Konfigurationsdateien.
+- Erzeugt direkte **1-Klick-`odopen://sync/?...`-Links**, um fehlende SharePoint-Bibliotheken auf einem neuen PC direkt im OneDrive-Client zu synchronisieren, und exportiert zusätzlich `sharepoint_bibliotheken.md`.
+
 ---
 
 ## Drei Wege zum Sichern & Synchronisieren

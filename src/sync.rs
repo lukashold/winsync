@@ -15,6 +15,7 @@ pub enum SyncCategory {
     EdgeProfile,
     Fonts,
     Users,
+    SharePoint,
 }
 
 impl SyncCategory {
@@ -28,6 +29,7 @@ impl SyncCategory {
             Self::EdgeProfile => "Edge-Profile",
             Self::Fonts => "Schriftarten",
             Self::Users => "Windows-Benutzer",
+            Self::SharePoint => "SharePoint / OneDrive",
         }
     }
 
@@ -40,6 +42,7 @@ impl SyncCategory {
         Self::EdgeProfile,
         Self::Fonts,
         Self::Users,
+        Self::SharePoint,
     ];
 }
 
@@ -105,6 +108,9 @@ pub fn save_snapshot_to_dir(snap: &MachineSnapshot, sync_dir: &Path) -> Result<P
 
     let manual_md = sync_dir.join("manuelle_programme.md");
     let _ = modules::programs::export_manual_list_markdown(&snap.programs.manual_programs, &manual_md);
+
+    let sp_md = sync_dir.join("sharepoint_bibliotheken.md");
+    let _ = modules::sharepoint::export_markdown(&snap.sharepoint.libraries, &sp_md);
 
     Ok(main_path)
 }
@@ -504,6 +510,53 @@ pub fn compute_diff(local: &MachineSnapshot, remote: &MachineSnapshot) -> Vec<Sy
         }
     }
 
+    // 9. SharePoint / OneDrive libraries
+    let local_sp: BTreeMap<String, &SharePointLibrary> = local
+        .sharepoint
+        .libraries
+        .iter()
+        .map(|l| (l.url_namespace.to_lowercase(), l))
+        .collect();
+    let remote_sp: BTreeMap<String, &SharePointLibrary> = remote
+        .sharepoint
+        .libraries
+        .iter()
+        .map(|l| (l.url_namespace.to_lowercase(), l))
+        .collect();
+    let sp_keys: BTreeSet<&String> = local_sp.keys().chain(remote_sp.keys()).collect();
+    for k in sp_keys {
+        match (local_sp.get(k), remote_sp.get(k)) {
+            (Some(l), Some(_)) => items.push(SyncItem {
+                key: l.url_namespace.clone(),
+                category: SyncCategory::SharePoint,
+                label: format!("{} ({})", l.site_title, l.library_type),
+                local_value: Some("Gesynct".into()),
+                remote_value: Some("Gesynct".into()),
+                status: DiffStatus::InSync,
+                action: SyncAction::Skip,
+            }),
+            (Some(l), None) => items.push(SyncItem {
+                key: l.url_namespace.clone(),
+                category: SyncCategory::SharePoint,
+                label: format!("{} ({})", l.site_title, l.library_type),
+                local_value: Some(l.url_namespace.clone()),
+                remote_value: None,
+                status: DiffStatus::OnlyLocal,
+                action: SyncAction::PushToSync,
+            }),
+            (None, Some(r)) => items.push(SyncItem {
+                key: r.url_namespace.clone(),
+                category: SyncCategory::SharePoint,
+                label: format!("{} ({})", r.site_title, r.library_type),
+                local_value: None,
+                remote_value: Some(r.url_namespace.clone()),
+                status: DiffStatus::OnlyRemote,
+                action: SyncAction::PullToLocal,
+            }),
+            (None, None) => {}
+        }
+    }
+
     items
 }
 
@@ -579,6 +632,18 @@ pub fn execute_sync(
                             modules::users::create_local_user(acc, new_user_password, log)
                         {
                             log(format!("  [FEHLER] Benutzer {}: {}", acc.name, e));
+                        }
+                    }
+                }
+                SyncCategory::SharePoint => {
+                    if let Some(lib) = remote
+                        .sharepoint
+                        .libraries
+                        .iter()
+                        .find(|l| l.url_namespace.eq_ignore_ascii_case(&item.key))
+                    {
+                        if let Err(e) = modules::sharepoint::trigger_sync_library(lib, log) {
+                            log(format!("  [FEHLER] SharePoint {}: {}", lib.site_title, e));
                         }
                     }
                 }
@@ -706,6 +771,24 @@ pub fn execute_sync(
                                 .retain(|u| !u.name.eq_ignore_ascii_case(&item.key));
                             updated_remote.users.accounts.push(acc.clone());
                             log(format!("  [PUSH] Windows-Benutzer gesichert: {}", acc.name));
+                        }
+                    }
+                    SyncCategory::SharePoint => {
+                        if let Some(lib) = local
+                            .sharepoint
+                            .libraries
+                            .iter()
+                            .find(|l| l.url_namespace.eq_ignore_ascii_case(&item.key))
+                        {
+                            updated_remote
+                                .sharepoint
+                                .libraries
+                                .retain(|l| !l.url_namespace.eq_ignore_ascii_case(&item.key));
+                            updated_remote.sharepoint.libraries.push(lib.clone());
+                            log(format!(
+                                "  [PUSH] SharePoint-Bibliothek gesichert: {}",
+                                lib.site_title
+                            ));
                         }
                     }
                 }

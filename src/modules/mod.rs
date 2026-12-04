@@ -2,6 +2,7 @@ pub mod default_apps;
 pub mod edge;
 pub mod fonts;
 pub mod programs;
+pub mod sharepoint;
 pub mod taskbar;
 pub mod users;
 
@@ -35,6 +36,9 @@ pub fn scan_system(assets_dir: Option<&Path>, log: LogFn<'_>) -> Result<MachineS
 
     log("Scanne lokale Windows-Benutzerkonten...".into());
     snap.users = users::collect(log);
+
+    log("Scanne synchronisierte SharePoint- & OneDrive-Bibliotheken...".into());
+    snap.sharepoint = sharepoint::collect(log);
 
     log("System-Scan abgeschlossen.".into());
     Ok(snap)

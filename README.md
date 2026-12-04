@@ -35,6 +35,11 @@ Instead of manually reinstalling dozens of apps and re-configuring Windows every
 - Reads local user accounts and their group memberships (`Administrators`, `Users`, etc.) via PowerShell (`Get-LocalUser` / `Get-LocalGroupMember`).
 - Recreates missing accounts on the target machine with a configurable initial password and matching group memberships (requires Administrator mode).
 
+### 7. Synced SharePoint & OneDrive Document Libraries
+- Detects all synced SharePoint Team Sites and OneDrive libraries from Windows Registry (`HKCU\Software\SyncEngines\Providers\OneDrive`) enriched with `siteId`, `webId`, `listId`, and titles from OneDrive's configuration files.
+- Builds direct **1-click `odopen://sync/?...` links** so missing SharePoint libraries can be re-synced directly in the OneDrive client on a new PC without hunting through SharePoint in the browser.
+- Exports a readable `sharepoint_bibliotheken.md` overview inside the Sync folder and `.winsync.zip` profile archives.
+
 ---
 
 ## Three Ways to Back Up & Sync

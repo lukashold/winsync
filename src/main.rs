@@ -17,7 +17,7 @@ fn main() -> eframe::Result<()> {
         match modules::scan_system(None, &mut log) {
             Ok(snap) => {
                 println!(
-                    "OK: PC={}, winget={}, choco={}, manual={}, taskbar_keys={}, default_apps={}, edge_profiles={}, user_fonts={}, custom_sys_fonts={}, users={}",
+                    "OK: PC={}, winget={}, choco={}, manual={}, taskbar_keys={}, default_apps={}, edge_profiles={}, user_fonts={}, custom_sys_fonts={}, users={}, sharepoint={}",
                     snap.machine_name,
                     snap.programs.winget_packages.len(),
                     snap.programs.choco_packages.len(),
@@ -27,7 +27,8 @@ fn main() -> eframe::Result<()> {
                     snap.edge_profiles.profiles.len(),
                     snap.fonts.user_fonts.len(),
                     snap.fonts.system_custom_fonts.len(),
-                    snap.users.accounts.len()
+                    snap.users.accounts.len(),
+                    snap.sharepoint.libraries.len()
                 );
                 return Ok(());
             }

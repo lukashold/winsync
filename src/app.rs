@@ -19,6 +19,7 @@ enum Tab {
     Taskbar,
     DefaultApps,
     Edge,
+    SharePoint,
     Fonts,
     Users,
     Log,
@@ -603,6 +604,7 @@ impl eframe::App for WinSyncApp {
                 ui.selectable_value(&mut self.active_tab, Tab::Taskbar, "Taskleiste & Explorer");
                 ui.selectable_value(&mut self.active_tab, Tab::DefaultApps, "Standardprogramme");
                 ui.selectable_value(&mut self.active_tab, Tab::Edge, "Edge-Profile");
+                ui.selectable_value(&mut self.active_tab, Tab::SharePoint, "SharePoint / OneDrive");
                 ui.selectable_value(&mut self.active_tab, Tab::Fonts, "Schriftarten");
                 ui.selectable_value(&mut self.active_tab, Tab::Users, "Windows-Benutzer");
                 ui.separator();
@@ -677,6 +679,7 @@ impl eframe::App for WinSyncApp {
             Tab::Taskbar => self.ui_taskbar(ui),
             Tab::DefaultApps => self.ui_default_apps(ui),
             Tab::Edge => self.ui_edge(ui),
+            Tab::SharePoint => self.ui_sharepoint(ui),
             Tab::Fonts => self.ui_fonts(ui),
             Tab::Users => self.ui_users(ui),
             Tab::Log => self.ui_log(ui),
@@ -715,6 +718,10 @@ impl WinSyncApp {
                     ));
                     ui.label(format!("Edge-Profile: {}", s.edge_profiles.profiles.len()));
                     ui.label(format!(
+                        "SharePoint / OneDrive: {} Bibliotheken",
+                        s.sharepoint.libraries.len()
+                    ));
+                    ui.label(format!(
                         "Schriftarten: {} Benutzer | {} System (Custom)",
                         s.fonts.user_fonts.len(),
                         s.fonts.system_custom_fonts.len()
@@ -744,6 +751,10 @@ impl WinSyncApp {
                         r.taskbar.pinned_shortcuts.len()
                     ));
                     ui.label(format!("Edge-Profile: {}", r.edge_profiles.profiles.len()));
+                    ui.label(format!(
+                        "SharePoint / OneDrive: {} Bibliotheken",
+                        r.sharepoint.libraries.len()
+                    ));
                     ui.label(format!(
                         "Schriftarten: {} Benutzer | {} System (Custom)",
                         r.fonts.user_fonts.len(),
@@ -1290,6 +1301,97 @@ impl WinSyncApp {
                 });
                 ui.add_space(6.0);
             }
+        });
+    }
+
+    fn ui_sharepoint(&mut self, ui: &mut egui::Ui) {
+        ui.heading("Synchronisierte SharePoint- & OneDrive-Bibliotheken");
+        ui.label("Zeigt alle über den OneDrive-Client synchronisierten SharePoint-Dokumentbibliotheken inkl. 1-Klick-Sync (odopen://) für die schnelle Einrichtung auf einem neuen PC.");
+        ui.add_space(6.0);
+
+        let libs_local = self
+            .local_snapshot
+            .as_ref()
+            .map(|s| s.sharepoint.libraries.clone())
+            .unwrap_or_default();
+        let libs_remote = self
+            .remote_snapshot
+            .as_ref()
+            .map(|s| s.sharepoint.libraries.clone())
+            .unwrap_or_default();
+
+        if libs_local.is_empty() && libs_remote.is_empty() {
+            ui.label("Bitte zuerst 'System scannen' ausführen oder ein Profil / einen Sync-Stand laden.");
+            return;
+        }
+
+        ui.horizontal(|ui| {
+            if !libs_local.is_empty() && ui.button("Lokale Liste als Markdown exportieren").clicked()
+            {
+                if let Some(path) = rfd::FileDialog::new()
+                    .set_file_name("sharepoint_bibliotheken.md")
+                    .save_file()
+                {
+                    if let Ok(()) = modules::sharepoint::export_markdown(&libs_local, &path) {
+                        self.status_line = format!("Exportiert: {}", path.display());
+                    }
+                }
+            }
+        });
+        ui.separator();
+
+        let display_libs = if !libs_local.is_empty() {
+            &libs_local
+        } else {
+            &libs_remote
+        };
+
+        egui::ScrollArea::vertical().show(ui, |ui| {
+            egui::Grid::new("sharepoint_grid")
+                .striped(true)
+                .min_col_width(90.0)
+                .show(ui, |ui| {
+                    ui.strong("Site / Name");
+                    ui.strong("Typ");
+                    ui.strong("SharePoint URL");
+                    ui.strong("Lokaler Ordner");
+                    ui.strong("Aktionen");
+                    ui.end_row();
+
+                    for lib in display_libs {
+                        let title = if lib.library_title.is_empty() {
+                            lib.site_title.clone()
+                        } else {
+                            format!("{} – {}", lib.site_title, lib.library_title)
+                        };
+                        ui.label(title);
+                        ui.label(&lib.library_type);
+                        ui.label(&lib.url_namespace);
+                        ui.label(&lib.mount_point);
+                        ui.horizontal(|ui| {
+                            let sync_label = if lib.odopen_uri.is_some() {
+                                "In OneDrive syncen"
+                            } else {
+                                "Sync / Öffnen"
+                            };
+                            if ui.button(sync_label).clicked() {
+                                let mut log = |m: String| self.logs.push(m);
+                                if let Err(e) =
+                                    modules::sharepoint::trigger_sync_library(lib, &mut log)
+                                {
+                                    self.status_line = format!("Fehler: {}", e);
+                                } else {
+                                    self.status_line =
+                                        format!("OneDrive-Sync gestartet für: {}", lib.site_title);
+                                }
+                            }
+                            if ui.button("Browser").clicked() {
+                                let _ = modules::sharepoint::open_in_browser(lib);
+                            }
+                        });
+                        ui.end_row();
+                    }
+                });
         });
     }
 

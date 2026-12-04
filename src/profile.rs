@@ -27,7 +27,7 @@ pub fn export_profile_zip(
     zip.start_file("snapshot.json", options)?;
     zip.write_all(json.as_bytes())?;
 
-    // 2. Write human-readable manual programs list
+    // 2. Write human-readable manual programs list & SharePoint libraries list
     let tmp_md = std::env::temp_dir().join("winsync_export_manual.md");
     if modules::programs::export_manual_list_markdown(&snap.programs.manual_programs, &tmp_md)
         .is_ok()
@@ -37,6 +37,15 @@ pub fn export_profile_zip(
             zip.write_all(&md_bytes)?;
         }
         let _ = std::fs::remove_file(&tmp_md);
+    }
+
+    let tmp_sp = std::env::temp_dir().join("winsync_export_sharepoint.md");
+    if modules::sharepoint::export_markdown(&snap.sharepoint.libraries, &tmp_sp).is_ok() {
+        if let Ok(sp_bytes) = std::fs::read(&tmp_sp) {
+            zip.start_file("sharepoint_bibliotheken.md", options)?;
+            zip.write_all(&sp_bytes)?;
+        }
+        let _ = std::fs::remove_file(&tmp_sp);
     }
 
     // 3. Add all assets recursively under assets/

@@ -263,6 +263,7 @@ fn handle_client(
     shared_snapshot: &Arc<Mutex<Option<MachineSnapshot>>>,
     on_log: &Arc<dyn Fn(String) + Send + Sync>,
 ) -> Result<()> {
+    stream.set_nonblocking(false)?;
     stream.set_read_timeout(Some(Duration::from_secs(60)))?;
     stream.set_write_timeout(Some(Duration::from_secs(60)))?;
 
