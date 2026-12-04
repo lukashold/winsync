@@ -1,0 +1,6 @@
+/target
+**/*.rs.bk
+*.pdb
+*.winsync.zip
+.DS_Store
+Thumbs.db
